@@ -6,7 +6,7 @@ Sean Hill: seanah2
 For setup and demo commands, see [RUN.md](RUN.md). The [samples](samples/) directory contains one generated puzzle at each supported depth.
 ## Project Introduction
 
-My chess puzzle generator is a command-line tool that creates original chess puzzles from scratch. Instead of looking puzzles up in a database, it plays self-play games with a chess engine, searches the positions that come up, and keeps only the ones that have a single forced winning line. Each puzzle is given a difficulty rating and exported as a FEN position together with its solution.
+My chess puzzle generator is a command-line tool that creates original chess puzzles from scratch. Instead of looking puzzles up in a database, it plays self-play games with a chess engine, searches the positions that come up, and keeps only the ones that have exactly one first move that forces mate within the requested number of moves. Each puzzle is given a difficulty rating and exported as a FEN position together with its solution.
 
 ### Goals and objectives
 
@@ -26,9 +26,9 @@ My chess puzzle generator is a command-line tool that creates original chess puz
 
 ## Technical Overview
 
-- Board and pieces (board.rs). A simple [Option<Piece>; 64] board with a side-to-move field. We deliberately avoid bitboards to keep the code readable. The board is cheap to clone, so the search copies it instead of implementing make/unmake. Includes FEN parsing and printing, which we need for tests and for exporting puzzles.
-- Move generation (movegen.rs). Generates pseudo-legal moves for each piece type, then filters out any move that leaves the mover's own king in check. To keep scope manageable we start with standard piece movement, captures, and promotion to a queen, etc.
-- Game state (game.rs). Applies a move, detects check, checkmate, and stalemate, and reports whether a game is over.
+- Board and pieces (board.rs). A simple `[Option<Piece>; 64]` board with a side-to-move field. We deliberately avoid bitboards to keep the code readable. The board is cheap to clone, so the search copies it instead of implementing make/unmake. Includes FEN parsing and printing, which we need for tests and for exporting puzzles.
+- Move generation (movegen.rs). Generates candidate moves for each piece, including castling, en passant, and all four promotion choices.
+- Game state (game.rs). Applies moves, filters out moves that leave the moving king in check, detects check, checkmate, and stalemate, and reports whether a game is over.
 - Search (search.rs). Alpha-beta search with a depth limit and basic move ordering (captures and checks first).
 - Mate solver (mate.rs). Answers "can the side to move force mate in at most N moves?" and "which first moves do?" This is the key tool for validating puzzles, because a puzzle is only valid if exactly one first move works.
 - Position source (selfplay.rs). Plays games with the engine at low depth plus some randomness, so that varied positions come up. Uses a small hand-written pseudo-random number generator, so no external crate is required.
@@ -55,7 +55,7 @@ My chess puzzle generator is a command-line tool that creates original chess puz
   Alpha-beta search with a depth limit.
   Mate-in-N solver that solves known puzzle positions.
 
-### Checkpoint 3: Generator and filter
+### Internal milestone after checkpoint 2: Generator and filter
 
   Self-play position generator.
   Unique-solution filter, producing valid mate-in-1 and mate-in-2 puzzles.
