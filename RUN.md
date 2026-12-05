@@ -2,7 +2,7 @@
 
 Install [Rust 1.88 or newer](https://rustup.rs/).
 
-**Get the project.** If you received a ZIP, extract it and open a terminal in the folder containing `Cargo.toml`. To download the published branch with [Git](https://git-scm.com/downloads), run:
+Download the zip then run:
 
 ```sh
 git clone -b finish-puzzlesmith https://github.com/llihnaes/CS128-Honors-Rust-Final-Project.git puzzlesmith
