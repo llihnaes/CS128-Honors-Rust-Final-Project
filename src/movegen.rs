@@ -10,7 +10,7 @@ pub struct Move {
 
 /// True if (file, rank) is a real square. Both go from 0 to 7.
 fn on_board(file: i32, rank: i32) -> bool {
-    file >= 0 && file < 8 && rank >= 0 && rank < 8
+    (0..8).contains(&file) && (0..8).contains(&rank)
 }
 
 /// Converts (file, rank) to a board index (a1 = 0, h8 = 63).
@@ -38,10 +38,18 @@ fn add_step_moves(board: &Board, from: usize, offsets: &[(i32, i32)], moves: &mu
         }
         let to = square_of(file, rank);
         match board.squares[to] {
-            None => moves.push(Move { from, to, promotion: None }),
+            None => moves.push(Move {
+                from,
+                to,
+                promotion: None,
+            }),
             Some(other) => {
-                if other.color != color {
-                    moves.push(Move { from, to, promotion: None });
+                if other.color != color && other.kind != PieceKind::King {
+                    moves.push(Move {
+                        from,
+                        to,
+                        promotion: None,
+                    });
                 }
             }
         }
@@ -59,10 +67,18 @@ fn add_slide_moves(board: &Board, from: usize, directions: &[(i32, i32)], moves:
         while on_board(file, rank) {
             let to = square_of(file, rank);
             match board.squares[to] {
-                None => moves.push(Move { from, to, promotion: None }),
+                None => moves.push(Move {
+                    from,
+                    to,
+                    promotion: None,
+                }),
                 Some(other) => {
-                    if other.color != color {
-                        moves.push(Move { from, to, promotion: None }); // capture
+                    if other.color != color && other.kind != PieceKind::King {
+                        moves.push(Move {
+                            from,
+                            to,
+                            promotion: None,
+                        }); // capture
                     }
                     break; // a piece blocks the way either way
                 }
@@ -73,14 +89,32 @@ fn add_slide_moves(board: &Board, from: usize, directions: &[(i32, i32)], moves:
     }
 }
 
-/// Adds a pawn move, promoting to a queen if the pawn lands on the last rank.
+/// Adds a pawn move, offering all promotions if the pawn lands on the last rank.
 fn add_pawn_move(from: usize, to: usize, promotes: bool, moves: &mut Vec<Move>) {
-    let promotion = if promotes { Some(PieceKind::Queen) } else { None };
-    moves.push(Move { from, to, promotion });
+    if promotes {
+        for kind in [
+            PieceKind::Queen,
+            PieceKind::Rook,
+            PieceKind::Bishop,
+            PieceKind::Knight,
+        ] {
+            moves.push(Move {
+                from,
+                to,
+                promotion: Some(kind),
+            });
+        }
+    } else {
+        moves.push(Move {
+            from,
+            to,
+            promotion: None,
+        });
+    }
 }
 
 /// Pawn moves: one step forward, two from the start rank, diagonal captures,
-/// and promotion (to a queen only).
+/// and promotion.
 fn add_pawn_moves(board: &Board, from: usize, moves: &mut Vec<Move>) {
     let pawn = board.squares[from].unwrap();
     let (forward, start_rank, last_rank) = if pawn.color == Color::White {
@@ -116,9 +150,18 @@ fn add_pawn_moves(board: &Board, from: usize, moves: &mut Vec<Move>) {
         let target = square_of(capture_file, next_rank);
         match board.squares[target] {
             Some(other) => {
-                if other.color != pawn.color {
+                if other.color != pawn.color && other.kind != PieceKind::King {
                     add_pawn_move(from, target, next_rank == last_rank, moves);
                 }
+            }
+            None if board.ep == Some(target)
+                && board.squares[square_of(capture_file, rank)]
+                    == Some(crate::board::Piece {
+                        kind: PieceKind::Pawn,
+                        color: pawn.color.other(),
+                    }) =>
+            {
+                add_pawn_move(from, target, false, moves)
             }
             None => {}
         }
@@ -128,18 +171,29 @@ fn add_pawn_moves(board: &Board, from: usize, moves: &mut Vec<Move>) {
 /// All pseudo-legal moves for the side to move.
 ///
 /// "Pseudo-legal" means every move follows the piece's movement rules, but
-/// some may leave the mover's own king in check. Castling and en passant
-/// are not included.
+/// some may leave the mover's own king in check.
 pub fn pseudo_legal_moves(board: &Board) -> Vec<Move> {
     let straight = [(1, 0), (-1, 0), (0, 1), (0, -1)];
     let diagonal = [(1, 1), (1, -1), (-1, 1), (-1, -1)];
     let knight_jumps = [
-        (1, 2), (2, 1), (2, -1), (1, -2),
-        (-1, -2), (-2, -1), (-2, 1), (-1, 2),
+        (1, 2),
+        (2, 1),
+        (2, -1),
+        (1, -2),
+        (-1, -2),
+        (-2, -1),
+        (-2, 1),
+        (-1, 2),
     ];
     let king_steps = [
-        (1, 0), (-1, 0), (0, 1), (0, -1),
-        (1, 1), (1, -1), (-1, 1), (-1, -1),
+        (1, 0),
+        (-1, 0),
+        (0, 1),
+        (0, -1),
+        (1, 1),
+        (1, -1),
+        (-1, 1),
+        (-1, -1),
     ];
 
     let mut moves = Vec::new();
@@ -154,7 +208,10 @@ pub fn pseudo_legal_moves(board: &Board) -> Vec<Move> {
         match piece.kind {
             PieceKind::Pawn => add_pawn_moves(board, square, &mut moves),
             PieceKind::Knight => add_step_moves(board, square, &knight_jumps, &mut moves),
-            PieceKind::King => add_step_moves(board, square, &king_steps, &mut moves),
+            PieceKind::King => {
+                add_step_moves(board, square, &king_steps, &mut moves);
+                crate::game::castles(board, square, &mut moves);
+            }
             PieceKind::Rook => add_slide_moves(board, square, &straight, &mut moves),
             PieceKind::Bishop => add_slide_moves(board, square, &diagonal, &mut moves),
             PieceKind::Queen => {

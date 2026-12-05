@@ -1,0 +1,14 @@
+Puzzle 1
+Mate in 1 | White to move | Difficulty 19
+FEN: 2Q5/8/7k/5p2/rp6/8/6R1/R4K2 w - - 0 28
+8 . . Q . . . . . 
+7 . . . . . . . . 
+6 . . . . . . . k 
+5 . . . . . p . . 
+4 r p . . . . . . 
+3 . . . . . . . . 
+2 . . . . . . R . 
+1 R . . . . K . . 
+  a b c d e f g h
+Solution: c8h8
+

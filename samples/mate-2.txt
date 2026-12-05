@@ -1,0 +1,14 @@
+Puzzle 1
+Mate in 2 | White to move | Difficulty 22
+FEN: r7/8/2P4k/5p2/Pp6/8/6R1/R4K2 w - - 2 26
+8 r . . . . . . . 
+7 . . . . . . . . 
+6 . . P . . . . k 
+5 . . . . . p . . 
+4 P p . . . . . . 
+3 . . . . . . . . 
+2 . . . . . . R . 
+1 R . . . . K . . 
+  a b c d e f g h
+Solution: f1f2 b4b3 a1h1
+

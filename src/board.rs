@@ -34,6 +34,10 @@ pub struct Piece {
 pub struct Board {
     pub squares: [Option<Piece>; 64],
     pub side_to_move: Color,
+    pub castling: u8,
+    pub ep: Option<usize>,
+    pub halfmove: u32,
+    pub fullmove: u32,
 }
 
 impl Board {
@@ -44,14 +48,17 @@ impl Board {
 
     /// Builds a board from a FEN string.
     ///
-    /// Only the first two FEN fields are used: the piece placement and the
-    /// side to move. Castling rights, en passant, and move counters are ignored.
+    /// Two-field positions default to no special rights and move one.
     /// Returns an error message if the FEN is malformed.
     pub fn from_fen(fen: &str) -> Result<Board, String> {
         // Split the text at the first space into the placement and the rest.
         let space = match fen.find(' ') {
             Some(index) => index,
-            None => return Err(String::from("FEN needs a piece placement and a side to move")),
+            None => {
+                return Err(String::from(
+                    "FEN needs a piece placement and a side to move",
+                ));
+            }
         };
         let placement = &fen[..space];
         let rest = &fen[space + 1..];
@@ -75,15 +82,12 @@ impl Board {
             }
 
             // A digit means that many empty squares in a row.
-            match ch.to_digit(10) {
-                Some(count) => {
-                    if count == 0 || file + count as i32 > 8 {
-                        return Err(String::from("bad number of empty squares"));
-                    }
-                    file += count as i32;
-                    continue;
+            if let Some(count) = ch.to_digit(10) {
+                if count == 0 || file + count as i32 > 8 {
+                    return Err(String::from("bad number of empty squares"));
                 }
-                None => {}
+                file += count as i32;
+                continue;
             }
 
             // Otherwise it must be a piece letter.
@@ -112,18 +116,57 @@ impl Board {
 
         // After the last character we must be at the end of rank 1.
         if rank != 0 || file != 8 {
-            return Err(String::from("FEN must describe exactly 8 ranks of 8 squares"));
+            return Err(String::from(
+                "FEN must describe exactly 8 ranks of 8 squares",
+            ));
         }
 
-        let side_to_move = if rest.starts_with('w') {
-            Color::White
-        } else if rest.starts_with('b') {
-            Color::Black
-        } else {
-            return Err(String::from("side to move must be 'w' or 'b'"));
+        let fields: Vec<_> = rest.split_whitespace().collect();
+        if fields.len() != 1 && fields.len() != 5 {
+            return Err("expected two or six FEN fields".into());
+        }
+        let side_to_move = match fields[0] {
+            "w" => Color::White,
+            "b" => Color::Black,
+            _ => return Err("invalid side".into()),
         };
-
+        let mut castling = 0;
+        let mut ep = None;
+        let mut halfmove = 0;
+        let mut fullmove = 1;
+        if fields.len() == 5 {
+            if fields[1] != "-" {
+                for c in fields[1].chars() {
+                    let i = "KQkq".find(c).ok_or("invalid castling right")?;
+                    if castling & (1 << i) != 0 {
+                        return Err("duplicate right".into());
+                    }
+                    castling |= 1 << i;
+                }
+            }
+            if fields[2] != "-" {
+                let bytes = fields[2].as_bytes();
+                let rank = if side_to_move == Color::White {
+                    b'6'
+                } else {
+                    b'3'
+                };
+                if bytes.len() != 2 || !(b'a'..=b'h').contains(&bytes[0]) || bytes[1] != rank {
+                    return Err("invalid en passant".into());
+                }
+                ep = Some(((rank - b'1') * 8 + (bytes[0] - b'a')) as usize);
+            }
+            halfmove = fields[3].parse().map_err(|_| "invalid halfmove")?;
+            fullmove = fields[4].parse().map_err(|_| "invalid fullmove")?;
+            if fullmove == 0 {
+                return Err("fullmove starts at one".into());
+            }
+        }
         Ok(Board {
+            castling,
+            ep,
+            halfmove,
+            fullmove,
             squares,
             side_to_move,
         })
@@ -131,7 +174,7 @@ impl Board {
 }
 
 /// The letter used when printing a piece: uppercase for white, lowercase for black.
-fn piece_letter(piece: Piece) -> char {
+pub(crate) fn piece_letter(piece: Piece) -> char {
     let letter = match piece.kind {
         PieceKind::Pawn => 'p',
         PieceKind::Knight => 'n',
@@ -165,5 +208,61 @@ impl fmt::Display for Board {
         }
         text.push_str("  a b c d e f g h\n");
         write!(f, "{}", text)
+    }
+}
+impl Color {
+    pub fn other(self) -> Self {
+        match self {
+            Self::White => Self::Black,
+            Self::Black => Self::White,
+        }
+    }
+}
+
+pub fn square_name(s: usize) -> String {
+    format!("{}{}", (b'a' + (s % 8) as u8) as char, 1 + s / 8)
+}
+
+impl Board {
+    pub fn fen(&self) -> String {
+        let mut ranks = Vec::new();
+        for rank in (0..8).rev() {
+            let mut row = String::new();
+            let mut empty = 0;
+            for sq in &self.squares[rank * 8..rank * 8 + 8] {
+                if let Some(piece) = sq {
+                    if empty > 0 {
+                        row.push(char::from(b'0' + empty));
+                        empty = 0;
+                    }
+                    row.push(piece_letter(*piece));
+                } else {
+                    empty += 1;
+                }
+            }
+            if empty > 0 {
+                row.push(char::from(b'0' + empty));
+            }
+            ranks.push(row);
+        }
+        let rights: String = "KQkq"
+            .chars()
+            .enumerate()
+            .filter(|(i, _)| self.castling & (1 << i) != 0)
+            .map(|(_, c)| c)
+            .collect();
+        format!(
+            "{} {} {} {} {} {}",
+            ranks.join("/"),
+            if self.side_to_move == Color::White {
+                "w"
+            } else {
+                "b"
+            },
+            if rights.is_empty() { "-" } else { &rights },
+            self.ep.map_or_else(|| "-".into(), square_name),
+            self.halfmove,
+            self.fullmove
+        )
     }
 }

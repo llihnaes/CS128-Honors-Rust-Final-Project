@@ -1,0 +1,14 @@
+Puzzle 1
+Mate in 3 | White to move | Difficulty 33
+FEN: r7/2k5/p3P3/P7/6P1/3R4/R7/2B1K3 w - - 0 30
+8 r . . . . . . . 
+7 . . k . . . . . 
+6 p . . . P . . . 
+5 P . . . . . . . 
+4 . . . . . . P . 
+3 . . . R . . . . 
+2 R . . . . . . . 
+1 . . B . K . . . 
+  a b c d e f g h
+Solution: a2c2 c7b7 d3b3 b7a7 c1e3
+
