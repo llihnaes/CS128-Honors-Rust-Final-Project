@@ -1,20 +1,25 @@
 # Run PuzzleSmith
 
-Install [Rust 1.88 or newer](https://rustup.rs/).
+Install [Rust 1.88 or newer](https://rustup.rs/), then open a new terminal.
 
-Download the zip then run:
+**Get the project** using either option.
+
+- **ZIP** - [Download main](https://github.com/llihnaes/CS128-Honors-Rust-Final-Project/archive/refs/heads/main.zip), extract it, and open a terminal in the folder containing `Cargo.toml`. In VS Code, open that folder and select **Terminal > New Terminal**.
+- **Git** - Run these two commands if you have [Git](https://git-scm.com/downloads) installed.
 
 ```sh
-git clone -b finish-puzzlesmith https://github.com/llihnaes/CS128-Honors-Rust-Final-Project.git puzzlesmith
+git clone https://github.com/llihnaes/CS128-Honors-Rust-Final-Project.git puzzlesmith
 cd puzzlesmith
 ```
 
-**Generate one puzzle.** Run this in the project folder:
+**Start a mate-in-one puzzle**
 
 ```sh
-cargo run --release -- generate
+cargo run --release
 ```
 
-Open `puzzles.txt` to see the board and solution. To run again, rename that file first.
+Check whose turn it is. Uppercase pieces are White and lowercase pieces are Black. Enter a square like `e2`, press Enter, then choose a listed destination. You can also type the whole move, like `e2e4`. Type `cancel` to deselect or `quit` to exit.
 
-**Run the tests (optional).** Type `cargo test --release`.
+PuzzleSmith lets you retry wrong moves and plays the opponent automatically. Run the command again for a new puzzle. Playing creates no puzzle file.
+
+For mate in three, run `cargo run --release -- generate --mate-in 3`. To run the tests, use `cargo test --release`.

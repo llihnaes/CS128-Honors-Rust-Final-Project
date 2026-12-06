@@ -1,82 +1,62 @@
-# CS128-Honors-Rust-Final-Project
-## Group #9
+# PuzzleSmith
 
-Sean Hill: seanah2
+CS 128 Honors Rust Final Project | Group #9 | Sean Hill (`seanah2`)
 
-For setup and demo commands, see [RUN.md](RUN.md). The [samples](samples/) directory contains one generated puzzle at each supported depth.
-## Project Introduction
+PuzzleSmith generates chess puzzles and lets you solve them in the terminal. The goal is to force checkmate in one, two, or three of your own moves. Each puzzle has exactly one first move that forces mate within the limit.
 
-My chess puzzle generator is a command-line tool that creates original chess puzzles from scratch. Instead of looking puzzles up in a database, it plays self-play games with a chess engine, searches the positions that come up, and keeps only the ones that have exactly one first move that forces mate within the requested number of moves. Each puzzle is given a difficulty rating and exported as a FEN position together with its solution.
+## Play
 
-### Goals and objectives
+Follow [RUN.md](RUN.md) to download the project and install Rust. From the folder containing `Cargo.toml`, run:
 
-- Build a chess engine core in Rust: board representation, legal move generation, and check, checkmate, and stalemate detection.
-- Implement an alpha-beta search and a "forced mate in N" solver on top of that core.
-- Generate original puzzles ranging from mate in 1 up to mate in 3 (mate in 4 as a stretch goal).
-- Guarantee that every puzzle is sound: exactly one first move forces mate in N, and every other first move fails.
-- Rate each puzzle's difficulty automatically.
-- Provide a simple CLI, for example puzzlesmith generate --count 10 --mate-in 3, that writes puzzles to a file.
-- Stretch goals: puzzles that win material or require a sacrifice, and an interactive terminal mode where you solve the puzzles.
-### Why this project
+```sh
+cargo run --release
+```
 
+Select a piece by entering its square, then choose a destination from the list. You can also enter both squares together. For a promotion, add `q`, `r`, `b`, or `n` for queen, rook, bishop, or knight. PuzzleSmith tells you whether a move is illegal or misses the mate. You can retry from the same position. After a correct move, the computer replies automatically or announces checkmate.
 
-  I chose this project because I have really been enjoying learning chess and I want to combine my new passion with a coding project to help me learn both. it combines several things I want to practice: algorithms (search,   
-  pruning, game trees), careful correctness testing, and Rust's ownership model in a program with real data structures. I know that plenty of chess bots and chess games exist but I thought it would be a cool project to build
-  for this class and help me to learn. 
+### Other ways to run
 
-## Technical Overview
+| Goal | Command |
+| --- | --- |
+| Play three mate-in-two puzzles | `cargo run --release -- generate --count 3 --mate-in 2` |
+| Repeat the same mate-in-three demo | `cargo run --release -- generate --mate-in 3 --seed 128` |
+| Export a puzzle with its solution | `cargo run --release -- generate --output puzzles.txt` |
+| Run the tests | `cargo test --release` |
 
-- Board and pieces (board.rs). A simple `[Option<Piece>; 64]` board with a side-to-move field. We deliberately avoid bitboards to keep the code readable. The board is cheap to clone, so the search copies it instead of implementing make/unmake. Includes FEN parsing and printing, which we need for tests and for exporting puzzles.
-- Move generation (movegen.rs). Generates candidate moves for each piece, including castling, en passant, and all four promotion choices.
-- Game state (game.rs). Applies moves, filters out moves that leave the moving king in check, detects check, checkmate, and stalemate, and reports whether a game is over.
-- Search (search.rs). Alpha-beta search with a depth limit and basic move ordering (captures and checks first).
-- Mate solver (mate.rs). Answers "can the side to move force mate in at most N moves?" and "which first moves do?" This is the key tool for validating puzzles, because a puzzle is only valid if exactly one first move works.
-- Position source (selfplay.rs). Plays games with the engine at low depth plus some randomness, so that varied positions come up. Uses a small hand-written pseudo-random number generator, so no external crate is required.
-- Puzzle filter and difficulty rating (puzzle.rs). For each candidate position, run the mate solver and keep it only if exactly one first move works. The difficulty score is based on the solution length and how many plausible-looking wrong moves (checks and captures that fail) there are.
-- CLI and export (main.rs). Command-line options for the number of puzzles and the mate depth, and output as FEN plus solution (plain text, with a printable board).
+Only `--output` writes a puzzle file. It skips interactive play and requires a new filename. Each [sample](samples/) includes a board, a FEN string describing the position, a difficulty score, and one solution against a longest-lasting defense.
 
-## Testing plan
-- Unit tests for each piece's moves (for example, a rook on an empty board has 14 moves).
-- Tests for tricky legality cases: pinned pieces, moving into check, and a king that has no legal moves.
-- Tests that count positions at a given depth and compare against published counts, which is the standard way to verify a move generator.
-- Known mate-in-1, mate-in-2, and mate-in-3 positions that the solver must solve correctly, and positions with two solutions that the filter must reject.
+## Project goals and motivation
 
-## Checkpoints
+I chose this project because I have been learning chess and wanted to combine it with programming. Building a chess engine gave me a way to practice game trees, pruning, testing, and Rust's ownership model. My goals were to generate original positions through self-play, verify each puzzle against every legal defense, and give players immediate feedback.
 
-### Checkpoint 1: Board and move generation
+## Technical overview
 
-  Board representation, starting position, FEN parsing and printing.
-  Pseudo-legal move generation for all pieces.
-- Unit tests for piece movement.
+- [Board](src/board.rs) stores 64 squares as `[Option<Piece>; 64]` and reads and writes FEN positions.
+- [Move generation](src/movegen.rs) and [game rules](src/game.rs) handle legal moves, castling, en passant, promotion, check, checkmate, and stalemate.
+- [Search](src/search.rs) uses depth-limited alpha-beta pruning. [Self-play](src/selfplay.rs) mixes engine moves with random choices and collects positions near checkmate.
+- [The solver](src/mate.rs) checks every possible first move for a forced mate. A single successful defense refutes a proposed solution. The solver rejects ambiguous openings and mates shorter than requested.
+- [Puzzle scoring](src/puzzle.rs) adds ten points per attacking move and one point per incorrect first move that checks or captures. This estimates difficulty from the number of tempting alternatives.
+- [The command line](src/main.rs) handles generation and optional export. [Interactive play](src/play.rs) checks moves and accepts alternative winning continuations after the unique opening.
 
-### Checkpoint 2: Legal moves, search, and mate solver
+## Proposal milestones
 
-  Legal move filtering, check and checkmate and stalemate detection, and perft tests.
-  Alpha-beta search with a depth limit.
-  Mate-in-N solver that solves known puzzle positions.
+| Stage | Planned work |
+| --- | --- |
+| Checkpoint 1 | Board representation, FEN, piece movement, and movement tests |
+| Checkpoint 2 | Legal moves, game states, position counts, alpha-beta search, and mate solving |
+| Final submission | Self-play, unique puzzles through mate in three, scoring, export, tests, and examples |
 
-### Internal milestone after checkpoint 2: Generator and filter
+Interactive play was a stretch goal and is now included. Mate in four and material-winning puzzles remain future ideas.
 
-  Self-play position generator.
-  Unique-solution filter, producing valid mate-in-1 and mate-in-2 puzzles.
+## Challenges and testing
 
-### Final submission
+A move can follow a piece's movement rules and still expose its king. The [tests](tests/chess.rs) cover pins, king safety, special moves, and legal position counts. They also use a separate search to check the three sample puzzles and reject a position with multiple winning first moves.
 
-Mate-in-3 puzzles, difficulty rating, CLI options, and export to a file.
-Final tests, README cleanup, and sample puzzles for a demo.
-If time remains: mate in 4, material-winning and sacrifice puzzles, or an interactive solve mode.
-
-## Possible Challenges
-  Move generation correctness. Pins, discovered checks, and "can't move into check" rules are easy to get subtly wrong. We plan to rely on many small positional tests, and to write those tests early.
-Search performance. Proving uniqueness requires refuting every other first move, which is much more expensive than just finding one solution. Mate in 3 and especially mate in 4 may be slow with a simple board that is cloned at each step. I expect to need move ordering and a per-position time limit ("give up on this candidate after a couple of seconds").
-Finding interesting positions. Random self-play produces few positions where a forced mate exists, so the generator may need to run many games or bias the play toward attacking positions.
-Defining difficulty. There is no objective definition of puzzle difficulty. Our rating will be a heuristic, and we may need to adjust it after trying the puzzles myself.
-Learning Rust. I am still relatively new to Rust, so ownership and borrowing in a codebase with several interacting modules, error handling, and structuring tests across modules will take practice.
-Scope creep. Features like castling, en passant, and material puzzles are tempting but are not needed for a complete project, so we plan to add them only after the core is done.
+Proving uniqueness can be expensive. PuzzleSmith skips a candidate if it exhausts its search budget. If generation reaches the game limit, try another seed or a smaller batch.
 
 ## References
-Chess Programming Wiki, for the standard techniques we use (alpha-beta search, move ordering): https://www.chessprogramming.org
-Lichess open puzzle database, for the FEN format and as an example of how puzzles and ratings are presented: https://database.lichess.org/#puzzles
-lichess-puzzler, the open-source tool that generates Lichess puzzles, as inspiration for the idea of generating puzzles automatically: https://github.com/ornicar/lichess-puzzler
-The Rust Programming Language book, for ownership, error handling, and testing: https://doc.rust-lang.org/book/
 
+- [Chess Programming Wiki](https://www.chessprogramming.org/) for search and move ordering
+- [Lichess puzzle database](https://database.lichess.org/#puzzles) for puzzle formats and ratings
+- [lichess-puzzler](https://github.com/ornicar/lichess-puzzler) for inspiration on automated puzzle generation
+- [The Rust Programming Language](https://doc.rust-lang.org/book/) for ownership, testing, and error handling

@@ -1,6 +1,5 @@
+mod play;
 use puzzlesmith::{
-    board::Board,
-    game::legal_moves,
     puzzle::Puzzle,
     selfplay::{Rng, candidates},
 };
@@ -13,28 +12,20 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const HELP: &str = "puzzlesmith generate [--count N] [--mate-in 1|2|3] [--output PATH] [--seed N]\nDefaults: one mate-in-1 puzzle, puzzles.txt, and a time-based seed.";
+const HELP: &str = "puzzlesmith generate [--count N] [--mate-in 1|2|3] [--output PATH] [--seed N]\nDefaults: one mate-in-1 puzzle, interactive play, and a time-based seed. Use --output PATH to export instead of playing.";
 fn run() -> Result<(), String> {
     let mut args = env::args().skip(1);
     match args.next().as_deref() {
-        None => {
-            let b = Board::starting();
-            println!(
-                "{b}White has {} moves in the starting position.\n\n{HELP}",
-                legal_moves(&b).len()
-            );
-            return Ok(());
-        }
         Some("--help" | "-h") => {
             println!("{HELP}");
             return Ok(());
         }
-        Some("generate") => {}
+        None | Some("generate" | "play") => {}
         Some(other) => return Err(format!("unknown command {other}\n{HELP}")),
     }
     let mut count = 1usize;
     let mut depth = 1u8;
-    let mut path = PathBuf::from("puzzles.txt");
+    let mut path: Option<PathBuf> = None;
     let mut seed = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -59,14 +50,14 @@ fn run() -> Result<(), String> {
                     .parse()
                     .map_err(|_| "seed must be an unsigned integer")?
             }
-            "--output" => path = val.into(),
+            "--output" => path = Some(val.into()),
             _ => return Err(format!("unknown option {key}")),
         }
     }
     if count == 0 || !(1..=3).contains(&depth) {
         return Err("count must be positive and mate-in must be 1, 2 or 3".into());
     }
-    if path.exists() {
+    if let Some(path) = path.as_ref().filter(|p| p.exists()) {
         return Err(format!(
             "{} already exists. Choose a new output path.",
             path.display()
@@ -87,7 +78,9 @@ fn run() -> Result<(), String> {
                 && let Some(puzzle) = Puzzle::from_position(board, depth)
             {
                 puzzles.push(puzzle);
-                eprintln!("Found puzzle {} of {count}", puzzles.len());
+                if count > 1 {
+                    eprintln!("Found puzzle {} of {count}", puzzles.len());
+                }
                 if puzzles.len() == count {
                     break;
                 }
@@ -103,18 +96,25 @@ fn run() -> Result<(), String> {
             puzzles.len()
         ));
     }
+    let Some(path) = path else {
+        for (i, puzzle) in puzzles.iter().enumerate() {
+            println!("Puzzle {} of {count}", i + 1);
+            if !play::play(puzzle).map_err(|e| e.to_string())? {
+                break;
+            }
+        }
+        return Ok(());
+    };
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    for (i, p) in puzzles.iter().enumerate() {
-        writeln!(file, "Puzzle {}\n{p}", i + 1).map_err(|e| e.to_string())?;
+    for (i, puzzle) in puzzles.iter().enumerate() {
+        writeln!(file, "Puzzle {}\n{puzzle}", i + 1).map_err(|e| e.to_string())?;
     }
-    println!(
-        "Wrote {count} puzzle(s) to {} (seed {seed}).",
-        path.display()
-    );
+    eprintln!("Saved puzzles to {}.", path.display());
+    eprintln!("Seed: {seed}");
     Ok(())
 }
 fn main() -> std::process::ExitCode {

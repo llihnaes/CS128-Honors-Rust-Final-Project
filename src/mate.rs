@@ -90,3 +90,14 @@ pub fn unique_line(b: &Board, depth: u8) -> Option<Vec<Move>> {
     }
     winner
 }
+
+/// After the unique opening, several moves can still force mate. Check
+/// the position after the player's move against every legal defense.
+pub fn continuation(position: &Board, moves_left: u8) -> Option<Vec<Move>> {
+    let mut solver = Solver {
+        remaining: usize::MAX,
+    };
+    solver
+        .defense(position, moves_left)
+        .expect("bounded puzzle depth")
+}
